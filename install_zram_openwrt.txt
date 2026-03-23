@@ -1,0 +1,29 @@
+# 1. Instalar dependencias base del kernel para zRAM
+opkg update
+opkg install zram-swap
+
+# 2. Configurar la agresividad del swap en el kernel (Persistente)
+# Evitamos duplicados borrando entradas previas si existen
+sed -i '/vm.swappiness/d' /etc/sysctl.conf
+echo "vm.swappiness=80" >> /etc/sysctl.conf
+
+# 3. Preparar rc.local eliminando el 'exit 0' final
+sed -i '/exit 0/d' /etc/rc.local
+
+# 4. Inyectar la configuración manual de zRAM directo a sysfs en el booteo
+cat << 'EOF' >> /etc/rc.local
+# Forzar zRAM a 128MB al bootear
+swapoff /dev/zram0 2>/dev/null
+echo 1 > /sys/block/zram0/reset
+echo 134217728 > /sys/block/zram0/disksize
+mkswap /dev/zram0
+swapon /dev/zram0
+exit 0
+EOF
+
+# 5. Aplicar la configuración en caliente (sin necesidad de reiniciar)
+sh /etc/rc.local
+sysctl -p
+
+# 6. Verificación final
+free -m
